@@ -77,6 +77,7 @@ Para que tu Claude Code apunte al lab, agrega esto a `~/.claude/settings.json`:
 | `k8s/base/` | namespace, colector con PVC, receptor `prompt-logger` con 2 réplicas, Routes TLS, NetworkPolicy, Secret de tokens |
 | `k8s/overlays/loki/` | cambia el archivo por un LokiStack sobre un bucket S3 de ODF; el colector sube a 2 réplicas |
 | `k8s/managed-settings.prod.json` | configuración que se publica a todas las laptops desde la consola de administración de Claude o por MDM |
+| [`REQUERIMIENTOS_SISTEMAS.md`](REQUERIMIENTOS_SISTEMAS.md) | requerimientos de Sistemas: qué pedir en OpenShift on-premise por perfil |
 
 Pasos:
 
