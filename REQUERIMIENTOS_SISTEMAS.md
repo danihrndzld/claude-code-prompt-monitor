@@ -1,24 +1,18 @@
 # Requerimientos a Sistemas: OpenShift on-premise
 
-Lo mínimo que hay que pedir a Sistemas para registrar los prompts de Claude Code con
-`oc apply -k k8s/base`. Todo queda dentro del cluster; nada sale a la nube.
+Lo que hay que pedir a Sistemas para guardar los prompts de Claude Code en un bucket con
+`oc apply -k k8s/base`. Todo queda dentro del banco; el bucket usa la API S3 de ODF (NooBaa)
+o de un S3 interno, no AWS.
 
 | Qué | Detalle |
 |---|---|
-| Namespace `prompts-monitoreo` | Cuota chica: colector 100m CPU y 512 Mi; `prompt-logger` 2 réplicas de 50m y 128 Mi |
-| Volumen | PVC `prompts-data` de 50 Gi en una StorageClass RWO. Los prompts quedan en JSONL, rotados a 256 MB y 30 días |
-| 2 Routes con TLS | `otel.<dominio>` y `prompt-logger.<dominio>`, con DNS al router del cluster |
+| Namespace `prompts-monitoreo` | Colector con 2 réplicas de 100m CPU y 512 Mi |
+| Bucket | ObjectBucketClaim sobre la StorageClass de NooBaa (`openshift-storage.noobaa.io`). Sin ODF: un bucket del S3 interno con access key, secret key y endpoint |
+| Route con TLS | `otel.<dominio>` con DNS al router del cluster |
 | Certificado | De la CA interna y confiable para el sistema operativo de las laptops |
-| Registry interno | Espejo de `docker.io/otel/opentelemetry-collector-contrib:0.145.0` y un repo para la imagen `prompt-logger` de `Containerfile` |
+| Registry interno | Espejo de `docker.io/otel/opentelemetry-collector-contrib:0.145.0` |
 | Red | Laptops al router del cluster por 443. El colector no sale a internet |
-| Permisos | Rol para `oc apply -k` en el namespace y crear el Secret de tokens |
+| Permisos | Crear Deployment, Route, OBC, Secret y NetworkPolicy en el namespace |
+| Retención | Regla de lifecycle del bucket; el plazo lo fija Cumplimiento |
 
-`./discovery.sh` con `oc` logueado muestra la StorageClass y el dominio de Routes del cluster,
-que son los dos valores a fijar antes de aplicar.
-
-## Si piden bucket en vez de volumen
-
-`k8s/overlays/loki` guarda en un bucket S3 on-premise (ODF/NooBaa o un S3 interno, no AWS)
-con 90 días de retención. Suma el Loki Operator, ODF o un S3 interno y cerca de 7 vCPU y
-17 Gi para un LokiStack `1x.pico`. Pedirlo solo si Cumplimiento exige más de 30 días o
-consulta por LogQL.
+`./discovery.sh` con `oc` logueado muestra el dominio de Routes y si el cluster tiene NooBaa.

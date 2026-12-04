@@ -1,8 +1,10 @@
-# Perfil PVC: el colector escribe JSON lines rotados en un volumen persistente (/data).
-# Mismo contrato que el lab local; cambia el destino, no el cliente.
+# Recibe la telemetría OTLP de Claude Code, se queda solo con los prompts y los sube al bucket.
+# BUCKET_HOST, BUCKET_PORT, BUCKET_NAME y las credenciales vienen del ObjectBucketClaim.
 extensions:
   bearertokenauth:
     token: ${env:OTLP_INGEST_TOKEN}
+  health_check:
+    endpoint: 0.0.0.0:13133
 
 receivers:
   otlp:
@@ -13,31 +15,28 @@ receivers:
           authenticator: bearertokenauth
 
 processors:
+  filter/prompts:
+    error_mode: ignore
+    logs:
+      log_record:
+        - 'attributes["event.name"] != "user_prompt"'
   batch:
-    timeout: 2s
+    timeout: 60s   # un objeto por minuto como máximo; lo que esté en memoria se pierde si el pod muere
 
 exporters:
-  file/logs:
-    path: /data/otel-logs.jsonl
-    rotation:
-      max_megabytes: 256
-      max_days: 30
-      max_backups: 60
-  file/metrics:
-    path: /data/otel-metrics.jsonl
-    rotation:
-      max_megabytes: 128
-      max_days: 7
-      max_backups: 7
+  awss3:
+    s3uploader:
+      region: us-east-1
+      endpoint: https://${env:BUCKET_HOST}:${env:BUCKET_PORT}
+      s3_bucket: ${env:BUCKET_NAME}
+      s3_prefix: prompts
+      s3_force_path_style: true
+    marshaler: otlp_json
 
 service:
-  extensions: [bearertokenauth]
+  extensions: [bearertokenauth, health_check]
   pipelines:
     logs:
       receivers: [otlp]
-      processors: [batch]
-      exporters: [file/logs]
-    metrics:
-      receivers: [otlp]
-      processors: [batch]
-      exporters: [file/metrics]
+      processors: [filter/prompts, batch]
+      exporters: [awss3]
